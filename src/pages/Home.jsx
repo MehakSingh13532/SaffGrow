@@ -3,17 +3,8 @@ import { Link } from 'react-router-dom';
 import { SignedIn, SignedOut, UserButton, useUser, useClerk } from "@clerk/clerk-react";
 
 export default function Home() {
-  const { user, isLoaded, isSignedIn } = useUser();
+  const { isLoaded, isSignedIn } = useUser();
   const clerk = useClerk();
-
-  // Admin Whitelist
-  const adminEmails = [
-    "mehak0512@gmail.com", 
-    "vanshaj0512@gmail.com"
-  ];
-
-  const isAdmin = isLoaded && isSignedIn && user && 
-    adminEmails.includes(user.primaryEmailAddress?.emailAddress?.toLowerCase());
 
   // Check for dashboard logout and sign out from Clerk
   useEffect(() => {
@@ -280,6 +271,22 @@ export default function Home() {
           nav { padding: 15px 30px; }
           .features { padding: 80px 30px; }
         }
+
+        @media (max-width: 640px) {
+          nav { padding: 12px 16px; flex-wrap: wrap; gap: 8px; }
+          nav a { margin-left: 0; font-size: 14px; white-space: nowrap; }
+          .nav-links { flex-wrap: wrap; gap: 8px 14px; }
+          .nav-auth-group { margin-left: 0; }
+          .hero { padding: 140px 20px 60px; }
+          .hero h1 { font-size: 40px; }
+          .hero > *, .feature-row > * { min-width: 0; }
+          .features { padding: 60px 16px; overflow-x: clip; }
+          .features h2, .cta h2 { font-size: 30px; }
+          .feature-row { margin-bottom: 60px; }
+          .feature-card { padding: 24px; }
+          .footer-grid { grid-template-columns: 1fr; gap: 30px; }
+          footer { padding: 50px 24px 30px; }
+        }
       `}</style>
 
       {/* NAVBAR */}
@@ -288,6 +295,7 @@ export default function Home() {
         <div className="nav-links">
           <a href="#">Home</a>
           <a href="#features">Features</a>
+          <Link to="/agent">AI Agent</Link>
           
           <div className="nav-auth-group">
             {!isLoaded ? (
@@ -299,31 +307,9 @@ export default function Home() {
                   <Link to="/signup" className="btn-signup">Sign Up</Link>
                 </SignedOut>
                 <SignedIn>
-                  {(() => {
-                    const userEmail = user?.primaryEmailAddress?.emailAddress?.toLowerCase() || '';
-                    const hasPaid = localStorage.getItem(`paid_${userEmail}`) === 'true' || 
-                                   localStorage.getItem('hasPaidSaffGrow') === 'true';
-                    const isAdminUser = isAdmin || adminEmails.includes(userEmail);
-                    
-                    if (isAdminUser || hasPaid) {
-                      return (
-                        <button 
-                          className="dashboard-access-btn"
-                          onClick={() => {
-                            if (isAdminUser) {
-                              localStorage.setItem("isAdmin", "true");
-                              localStorage.setItem("hasPaidSaffGrow", "true");
-                              localStorage.setItem(`paid_${userEmail}`, "true");
-                            }
-                            window.location.href = "/saffron-dashboard/index.html";
-                          }}
-                        >
-                          Open Dashboard
-                        </button>
-                      );
-                    }
-                    return null;
-                  })()}
+                  <button className="dashboard-access-btn" onClick={() => window.location.assign('/auth-callback')}>
+                    Open Dashboard
+                  </button>
                   <UserButton afterSignOutUrl="/" />
                 </SignedIn>
               </>

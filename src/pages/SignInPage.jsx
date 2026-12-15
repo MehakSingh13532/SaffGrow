@@ -1,45 +1,8 @@
-import React, { useState, Suspense } from 'react';
+import React, { Suspense } from 'react';
 import { SignIn } from "@clerk/clerk-react";
 import { Link } from 'react-router-dom';
 
 export default function SignInPage() {
-  const [isAdminMode, setIsAdminMode] = useState(false);
-  const [adminEmail, setAdminEmail] = useState('');
-  const [adminPassword, setAdminPassword] = useState('');
-  const [adminError, setAdminError] = useState('');
-
-  // Admin credentials
-  const ADMIN_EMAILS = ['mehak0512@gmail.com', 'vanshaj0512@gmail.com'];
-  const ADMIN_PASSWORD = 'makeithappen@22';
-
-  const handleAdminLogin = (e) => {
-    e.preventDefault();
-    setAdminError('');
-
-    const normalizedEmail = adminEmail.toLowerCase().trim();
-    
-    if (!ADMIN_EMAILS.includes(normalizedEmail)) {
-      setAdminError('Invalid admin email. Access denied.');
-      return;
-    }
-
-    if (adminPassword !== ADMIN_PASSWORD) {
-      setAdminError('Incorrect password. Please try again.');
-      return;
-    }
-
-    // Admin login successful - BYPASS PAYMENT LOGIC
-    // We set these flags so the dashboard knows they are authorized/paid
-    localStorage.setItem('isAdmin', 'true');
-    localStorage.setItem('hasPaidSaffGrow', 'true'); // This prevents payment popup
-    localStorage.setItem(`paid_${normalizedEmail}`, 'true');
-    localStorage.setItem('currentUserEmail', normalizedEmail);
-    localStorage.setItem('currentUserName', normalizedEmail.split('@')[0]);
-    
-    // Direct redirect to Dashboard (Skipping Auth Callback/Payment)
-    window.location.href = '/saffron-dashboard/index.html';
-  };
-
   return (
     <div style={{ 
       display: 'flex', justifyContent: 'center', alignItems: 'center', 
@@ -85,155 +48,9 @@ export default function SignInPage() {
       }}>
         
         <h2 style={{ color: '#0f172a', textAlign: 'center', marginBottom: '20px', fontWeight: '800' }}>
-          {isAdminMode ? "Admin Login" : "User Login"}
+          Sign In
         </h2>
-        
-        {/* Toggle Switch */}
-        <div style={{ display: 'flex', background: '#f1f5f9', padding: '5px', borderRadius: '12px', marginBottom: '25px' }}>
-          <button 
-            onClick={() => setIsAdminMode(false)} 
-            style={{ 
-              flex: 1, padding: '10px', borderRadius: '8px', border: 'none', cursor: 'pointer', 
-              background: !isAdminMode ? '#ffffff' : 'transparent', 
-              color: !isAdminMode ? '#0f172a' : '#64748b', 
-              fontWeight: 'bold',
-              boxShadow: !isAdminMode ? '0 2px 5px rgba(0,0,0,0.05)' : 'none',
-              transition: 'all 0.2s'
-            }}>
-            User
-          </button>
-          <button 
-            onClick={() => setIsAdminMode(true)} 
-            style={{ 
-              flex: 1, padding: '10px', borderRadius: '8px', border: 'none', cursor: 'pointer', 
-              background: isAdminMode ? '#ffffff' : 'transparent', 
-              color: isAdminMode ? '#0f172a' : '#64748b', 
-              fontWeight: 'bold',
-              boxShadow: isAdminMode ? '0 2px 5px rgba(0,0,0,0.05)' : 'none',
-              transition: 'all 0.2s'
-            }}>
-            Admin
-          </button>
-        </div>
 
-        {isAdminMode ? (
-          /* ADMIN CUSTOM FORM */
-          <>
-            <div style={{ 
-              background: '#fffbeb', 
-              border: '1px solid #fcd34d', 
-              borderRadius: '8px', 
-              padding: '12px', 
-              marginBottom: '20px',
-              fontSize: '13px',
-              color: '#92400e'
-            }}>
-              <strong>Admin Access:</strong> Use your authorized credentials to access the dashboard directly.
-            </div>
-
-            <form onSubmit={handleAdminLogin} style={{ marginBottom: '10px' }}>
-              <div style={{ marginBottom: '15px' }}>
-                <label style={{ display: 'block', color: '#475569', marginBottom: '8px', fontSize: '14px', fontWeight: '600' }}>
-                  Admin Email
-                </label>
-                <input
-                  type="email"
-                  value={adminEmail}
-                  onChange={(e) => setAdminEmail(e.target.value)}
-                  placeholder="name@example.com"
-                  required
-                  style={{
-                    width: '100%',
-                    padding: '12px',
-                    borderRadius: '8px',
-                    border: '1px solid #cbd5e1',
-                    background: '#f8fafc',
-                    color: '#0f172a',
-                    fontSize: '15px',
-                    outline: 'none',
-                    transition: 'border-color 0.3s'
-                  }}
-                  onFocus={(e) => {
-                    e.target.style.borderColor = '#facc15';
-                    e.target.style.background = '#ffffff';
-                  }}
-                  onBlur={(e) => {
-                    e.target.style.borderColor = '#cbd5e1';
-                    e.target.style.background = '#f8fafc';
-                  }}
-                />
-              </div>
-
-              <div style={{ marginBottom: '20px' }}>
-                <label style={{ display: 'block', color: '#475569', marginBottom: '8px', fontSize: '14px', fontWeight: '600' }}>
-                  Password
-                </label>
-                <input
-                  type="password"
-                  value={adminPassword}
-                  onChange={(e) => setAdminPassword(e.target.value)}
-                  placeholder="Enter password"
-                  required
-                  style={{
-                    width: '100%',
-                    padding: '12px',
-                    borderRadius: '8px',
-                    border: '1px solid #cbd5e1',
-                    background: '#f8fafc',
-                    color: '#0f172a',
-                    fontSize: '15px',
-                    outline: 'none',
-                    transition: 'border-color 0.3s'
-                  }}
-                  onFocus={(e) => {
-                    e.target.style.borderColor = '#facc15';
-                    e.target.style.background = '#ffffff';
-                  }}
-                  onBlur={(e) => {
-                    e.target.style.borderColor = '#cbd5e1';
-                    e.target.style.background = '#f8fafc';
-                  }}
-                />
-              </div>
-
-              {adminError && (
-                <div style={{
-                  background: '#fef2f2',
-                  border: '1px solid #fecaca',
-                  borderRadius: '8px',
-                  padding: '10px',
-                  marginBottom: '15px',
-                  color: '#dc2626',
-                  fontSize: '13px'
-                }}>
-                  {adminError}
-                </div>
-              )}
-
-              <button
-                type="submit"
-                style={{
-                  width: '100%',
-                  padding: '14px',
-                  borderRadius: '8px',
-                  border: 'none',
-                  background: '#facc15',
-                  color: '#020617',
-                  fontSize: '16px',
-                  fontWeight: 'bold',
-                  cursor: 'pointer',
-                  transition: 'all 0.3s',
-                  boxShadow: '0 4px 6px -1px rgba(250, 204, 21, 0.3)'
-                }}
-                onMouseOver={(e) => e.target.style.transform = 'translateY(-2px)'}
-                onMouseOut={(e) => e.target.style.transform = 'translateY(0)'}
-              >
-                Sign In as Admin
-              </button>
-            </form>
-          </>
-        ) : (
-          /* CLERK USER FORM */
           <Suspense fallback={<div style={{color:'#64748b', textAlign:'center'}}>Loading...</div>}>
             <SignIn 
               routing="path" 
@@ -267,7 +84,6 @@ export default function SignInPage() {
               }}
             />
           </Suspense>
-        )}
       </div>
     </div>
   );

@@ -1,90 +1,37 @@
-import React, { useEffect } from 'react';
-import { useUser } from "@clerk/clerk-react";
+import React, { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useAuth, useUser } from '@clerk/clerk-react';
+import { api, DASHBOARD } from '../lib/session';
 
 export default function AuthCallback() {
+  const navigate = useNavigate();
+  const { getToken } = useAuth();
   const { isLoaded, isSignedIn, user } = useUser();
+  const [error, setError] = useState('');
 
   useEffect(() => {
-    // Wait until Clerk is fully loaded
-    if (isLoaded && isSignedIn && user) {
-      // Get email from multiple possible sources (handle different Clerk configurations)
-      const rawEmail = user.primaryEmailAddress?.emailAddress || 
-                       user.emailAddresses?.[0]?.emailAddress || 
-                       user.primaryEmailAddress?.emailAddress || 
-                       '';
-      
-      // Normalize email (case-insensitive, trim whitespace)
-      const email = rawEmail.toLowerCase().trim().replace(/\s+/g, '');
-      
-      // Admin email list (case-insensitive check) - only the two specified admins
-      const adminEmails = [
-        "mehak0512@gmail.com", 
-        "vanshaj0512@gmail.com"
-      ].map(e => e.toLowerCase().trim().replace(/\s+/g, ''));
-
-      console.log("🔐 AuthCallback - Raw email:", rawEmail);
-      console.log("🔐 AuthCallback - Normalized email:", email);
-      console.log("🔐 AuthCallback - Admin emails:", adminEmails);
-      console.log("🔐 AuthCallback - Is admin?", adminEmails.includes(email));
-
-      // Check if email matches any admin email (case-insensitive)
-      const isAdmin = adminEmails.some(adminEmail => 
-        email === adminEmail || 
-        email.replace(/[._]/g, '') === adminEmail.replace(/[._]/g, '')
-      );
-
-      if (isAdmin) {
-        // --- ADMIN BYPASS: Admins go directly to dashboard ---
-        localStorage.setItem("isAdmin", "true");
-        localStorage.setItem("hasPaidSaffGrow", "true");
-        localStorage.setItem(`paid_${email}`, "true");
-        window.location.href = "/saffron-dashboard/index.html";
-      } else {
-        // --- REGULAR USER: Check if they have paid ---
-        localStorage.removeItem("isAdmin");
-        const hasPaid = localStorage.getItem(`paid_${email}`);
-        const hasPaidGeneral = localStorage.getItem("hasPaidSaffGrow") === "true";
-
-        if (hasPaid === "true" || hasPaidGeneral) {
-          // User has already paid, go to dashboard
-          localStorage.setItem("hasPaidSaffGrow", "true");
-          localStorage.setItem(`paid_${email}`, "true");
-          localStorage.setItem("currentUserEmail", email);
-          localStorage.setItem("currentUserName", user.fullName || "");
-          window.location.href = "/saffron-dashboard/index.html";
-        } else {
-          // New user or unpaid user - send to payment page
-          // Store user info for payment page
-          localStorage.setItem("currentUserEmail", email);
-          localStorage.setItem("currentUserName", user.fullName || "");
-          window.location.href = `/payment?email=${encodeURIComponent(email)}&name=${encodeURIComponent(user.fullName || "")}`;
-        }
-      }
+    if (!isLoaded) return;
+    if (!isSignedIn) {
+      navigate('/signin');
+      return;
     }
-  }, [isLoaded, isSignedIn, user]);
+    // Used only to draw the avatar initial on the dashboard, never for access.
+    localStorage.setItem('currentUserEmail', user.primaryEmailAddress?.emailAddress?.toLowerCase() || '');
+    localStorage.setItem('currentUserName', user.fullName || '');
 
-  // Show loading state if Clerk is still loading
-  if (!isLoaded) {
-    return (
-      <div style={{ height: '100vh', background: '#020617', display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', color: 'white' }}>
-        <div className="loader" style={{ border: '4px solid #facc15', borderTop: '4px solid transparent', borderRadius: '50%', width: '30px', height: '30px', animation: 'spin 1s linear infinite', marginBottom: '15px' }}></div>
-        <p>Loading authentication...</p>
-        <style>{` @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } } `}</style>
-      </div>
-    );
-  }
-
-  // If not signed in, redirect to signin
-  if (isLoaded && !isSignedIn) {
-    window.location.href = '/signin';
-    return null;
-  }
+    api('/api/session', getToken)
+      .then(async () => {
+        const access = await fetch('/api/access', { cache: 'no-store' }).then((r) => r.json());
+        if (!access.entitled) throw new Error('Your browser blocked the session cookie. Allow cookies and retry.');
+        window.location.assign(DASHBOARD);
+      })
+      .catch((e) => setError(e.message));
+  }, [isLoaded, isSignedIn, user, getToken, navigate]);
 
   return (
     <div style={{ height: '100vh', background: '#020617', display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', color: 'white' }}>
-      <div className="loader" style={{ border: '4px solid #facc15', borderTop: '4px solid transparent', borderRadius: '50%', width: '30px', height: '30px', animation: 'spin 1s linear infinite', marginBottom: '15px' }}></div>
-      <p>Verifying Account Status...</p>
-      <style>{` @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } } `}</style>
+      <p>{error || 'Verifying Account Status...'}</p>
+      {error && <a href="/auth-callback" style={{ color: '#facc15' }}>Retry</a>}
     </div>
   );
 }

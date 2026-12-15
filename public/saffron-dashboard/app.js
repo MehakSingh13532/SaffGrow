@@ -11,23 +11,15 @@ document.addEventListener('DOMContentLoaded', function () {
     updateCurrentTime();
     setInterval(updateCurrentTime, 1000);
 
-    // 3. Initialize Control Sliders
-    initSliders();
-
     // 4. Start Live Data Sync (ML & Sensors)
     // Runs immediately on load, then every 5 seconds
     syncDashboard();
     setInterval(syncDashboard, 5000);
-
-    // 5. Initialize Charts if Chart.js is available
-    if (typeof Chart !== 'undefined') {
-        initializeCharts();
-    }
 });
 
 /**
  * CORE: Sync Dashboard with Backend API
- * Fetches JSON data from Node.js server (updated by ML Bridge)
+ * Fetches the simulated readings from the API
  */
 async function syncDashboard() {
     try {
@@ -40,17 +32,14 @@ async function syncDashboard() {
         updateMetricDisplay('Humidity', data.environmental_data.humidity);
         updateMetricDisplay('Soil Moisture', data.environmental_data.soil_moisture);
         updateMetricDisplay('CO2 Level', data.environmental_data.co2_level);
-
-        // Update ML-Generated Yield Projection
-        const yieldDiv = document.querySelector('.yield-estimate');
-        if (yieldDiv) yieldDiv.textContent = data.plant_growth_data.estimated_yield;
+        drawHistory(data.history);
 
         // Update System Logs from API
         const logsList = document.getElementById('logs-list');
         if (logsList && data.system_logs) {
             logsList.innerHTML = data.system_logs.map(log => `
                 <div class="log-entry">
-                    <span class="log-message info">${log}</span>
+                    <span class="log-message info">${escapeHtml(log)}</span>
                 </div>
             `).join('');
         }
@@ -59,8 +48,8 @@ async function syncDashboard() {
         const alertsContainer = document.getElementById('alerts-container');
         if (alertsContainer && data.alerts_notifications) {
             alertsContainer.innerHTML = data.alerts_notifications.map(alert => `
-                <div class="alert-item ${alert.type}" style="border-left: 4px solid ${alert.type === 'warning' ? '#e74c3c' : '#2ecc71'};">
-                    <strong>${alert.type.toUpperCase()}:</strong> ${alert.message}
+                <div class="alert-item ${escapeHtml(alert.type)}" style="border-left: 4px solid ${alert.type === 'warning' ? '#e74c3c' : '#2ecc71'};">
+                    <strong>${escapeHtml(alert.type.toUpperCase())}:</strong> ${escapeHtml(alert.message)}
                 </div>
             `).join('');
         }
@@ -68,6 +57,10 @@ async function syncDashboard() {
     } catch (err) {
         console.warn("Dashboard sync failed. Running on existing UI data.", err);
     }
+}
+
+function escapeHtml(value) {
+    return String(value).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 }
 
 /**
@@ -80,6 +73,7 @@ function updateMetricDisplay(titleText, meta) {
         if (title && title.textContent.includes(titleText)) {
             // Update value and unit
             card.querySelector('.env-value').textContent = `${meta.current}${meta.unit}`;
+            card.querySelector('.env-range').textContent = `${meta.min}${meta.unit} - ${meta.max}${meta.unit}`;
 
             // Update status badge
             const badge = card.querySelector('.status-badge');
@@ -138,24 +132,8 @@ function updateCurrentTime() {
     }
 }
 
-/**
- * Hardware Control Logic
- */
-function initSliders() {
-    const lightSlider = document.getElementById('light-intensity');
-    const lightValue = document.getElementById('light-intensity-value');
-    if (lightSlider) {
-        lightSlider.addEventListener('input', () => lightValue.textContent = lightSlider.value + '%');
-    }
-
-    const fanSlider = document.getElementById('fan-speed');
-    const fanValue = document.getElementById('fan-speed-value');
-    if (fanSlider) {
-        fanSlider.addEventListener('input', () => fanValue.textContent = fanSlider.value + '%');
-    }
-}
-
-function handleLogout() {
+async function handleLogout() {
+    await fetch('/api/logout', { method: 'POST' }).catch(() => {});
     localStorage.clear();
     sessionStorage.clear();
     localStorage.setItem('dashboardLogout', 'true');
@@ -165,47 +143,40 @@ function handleLogout() {
 /**
  * Dashboard Action Buttons
  */
-function toggleLighting() { alert('Toggling LED Hardware spectrum...'); }
-function triggerWatering() { alert('Irrigation system activated via backend signal.'); }
-function toggleVentilation() { alert('Ventilation mode toggled.'); }
-function adjustClimate() { alert('Climate adjustment panel opening...'); }
+// No hardware is connected, so say so instead of claiming a device changed.
+function demoControl(name) { alert(`${name}: demo control. No hardware is connected.`); }
+function toggleLighting() { demoControl('LED lighting'); }
+function triggerWatering() { demoControl('Irrigation'); }
+function toggleVentilation() { demoControl('Ventilation'); }
+function adjustClimate() { demoControl('Climate control'); }
 
 /**
- * Chart.js Initialization
+ * Temperature and humidity history, drawn from the same API response
  */
-function initializeCharts() {
-    // Performance Chart
-    const perfCtx = document.getElementById('performance-chart');
-    if (perfCtx) {
-        new Chart(perfCtx, {
-            type: 'line',
-            data: {
-                labels: ['Week 1', 'Week 2', 'Week 3', 'Week 4', 'Week 5', 'Week 6'],
-                datasets: [{
-                    label: 'Flowers Harvested',
-                    data: [12, 19, 15, 23, 20, 23],
-                    borderColor: '#facc15',
-                    backgroundColor: 'rgba(250, 204, 21, 0.1)',
-                    tension: 0.4
-                }]
-            },
-            options: { responsive: true, maintainAspectRatio: false }
-        });
+let historyChart;
+function drawHistory(history) {
+    const canvas = document.getElementById('performance-chart');
+    if (!canvas || typeof Chart === 'undefined') return;
+    const labels = history.map((h) => h.time);
+    const series = [history.map((h) => h.temperature), history.map((h) => h.humidity)];
+    if (historyChart) {
+        historyChart.data.labels = labels;
+        series.forEach((data, i) => { historyChart.data.datasets[i].data = data; });
+        historyChart.update('none');
+        return;
     }
-
-    // Cost Breakdown Chart
-    const costCtx = document.getElementById('setup-costs-chart');
-    if (costCtx) {
-        new Chart(costCtx, {
-            type: 'doughnut',
-            data: {
-                labels: ['Chamber', 'Lights', 'Sensors', 'Automation', 'Medium'],
-                datasets: [{
-                    data: [4500, 2200, 1200, 1000, 800],
-                    backgroundColor: ['#facc15', '#8e44ad', '#3498db', '#2ecc71', '#e74c3c']
-                }]
-            },
-            options: { responsive: true, maintainAspectRatio: false }
-        });
-    }
+    historyChart = new Chart(canvas, {
+        type: 'line',
+        data: {
+            labels,
+            datasets: [
+                { label: 'Temperature (°C)', data: series[0], borderColor: '#e67e22', tension: 0.3 },
+                { label: 'Humidity (%)', data: series[1], borderColor: '#2980b9', tension: 0.3 },
+            ],
+        },
+        options: { responsive: true, maintainAspectRatio: false },
+    });
 }
+
+// The Refresh button in the logs panel
+function refreshLogs() { syncDashboard(); }

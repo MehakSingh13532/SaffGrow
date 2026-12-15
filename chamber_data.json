@@ -5,7 +5,7 @@
             "target": 20.0,
             "min": 18.0,
             "max": 25.0,
-            "unit": "\u00c2\u00b0C",
+            "unit": "°C",
             "status": "Optimal"
         },
         "humidity": {
