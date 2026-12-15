@@ -89,7 +89,9 @@ export function createAgentApp(modelFactory: () => LanguageModel = getModel) {
           onError: (error) => {
             const message = error instanceof Error ? error.message : String(error);
             log("error", { message });
-            return /quota|rate limit|429/i.test(message) ? "Model rate limit reached. Retry in a minute." : "The model call failed. Retry.";
+            if (/quota|rate limit|429/i.test(message)) return "Model rate limit reached. Retry in a minute.";
+            if (/high demand|overloaded|503|unavailable/i.test(message)) return "Model is temporarily busy. Retry in a moment.";
+            return "The model call failed. Retry.";
           },
         }),
       });
